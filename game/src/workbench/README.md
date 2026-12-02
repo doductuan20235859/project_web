@@ -24,6 +24,16 @@ Các nút mang tên `EXECUTE_DAY`/`ACK_DAY` là điều khiển tooling, không 
 
 ## Kiểm chứng
 
+### Demo issue #11 — Nhật ký, thu chi và quan hệ
+
+- **Planning · ngày 1**: dashboard có cash 5.000 JPY, lương chờ nhận 0 JPY, điểm riêng Lan/Sato/Haru/gia đình; nhật ký và sổ thu chi có thông báo chưa có bản ghi.
+- **Review · ngày 1**: tổng kết giữ nguyên `summary.message`, kèm ghi chép và ba khoản của ngày 1. Dashboard hiển thị cash 4.700 JPY và lương chờ nhận 1.000 JPY riêng; không cộng lương chờ vào tiền tiêu được.
+- **Review · chỉ còn tổng kết**: cùng thông điệp tổng kết nhưng journal/ledger trống. UI hiển thị trạng thái trống, không phân tích text để dựng chi tiết. Có thể reload rồi chọn lại fixture này để kiểm tra mà không có state trước đó; đây không phải kiểm thử persistence thật.
+- **Nhật ký · lịch sử và quan hệ**: snapshot mẫu ngày 2 có đủ loại ghi chép/khoản tiền, xếp ngày mới trước; Lan 70, Sato 45, Haru 0, gia đình 100. Cash 5.600 JPY, lương chờ 0 JPY và khoản chưa thanh toán 200 JPY lấy từ snapshot. Các giá trị này là ví dụ UI viết sẵn, không phải kết quả chạy công thức game.
+- Với **Review · ngày 1**, chọn chế độ lưu lỗi rồi xác nhận: giữ nguyên tổng kết, bản ghi, ngày và revision. Đổi về thành công rồi thử lại: sang planning ngày 2, lịch sử vẫn còn và không tăng số bản ghi.
+
+`tests/contracts/journal-presentation.test.ts` kiểm tra selector không sửa snapshot, lọc đúng ngày, không suy diễn dữ liệu từ summary, và component dùng NPC từ props. `tests/workbench/journal-review.spec.ts` kiểm tra trình bày và callback trên adapter fixture. Engine/save schema/bootstrap giữ nguyên; chưa nghiệm thu module engine/save thật của Job 2.
+
 ### Demo issue #5 — ActivityPanel và DayReview
 
 Từ `game/`, chạy `npm ci` rồi `npm run dev:workbench`. Mở `http://127.0.0.1:5174/workbench.html`.

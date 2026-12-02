@@ -1,5 +1,8 @@
+import { selectJournalEntries, selectLedgerEntries } from '../application/journal-selectors';
 import { ActivityPanel } from '../features/activities/ActivityPanel';
 import { DayReview } from '../features/activities/DayReview';
+import { GameDashboard } from '../features/dashboard/GameDashboard';
+import { fixtureGameplayContent } from '../testing/day-fixtures';
 import type { DayWorkbenchSlots } from './contracts';
 
 export const workbenchSlots: DayWorkbenchSlots = {
@@ -19,6 +22,9 @@ export const workbenchSlots: DayWorkbenchSlots = {
       busy={status === 'saving'}
       error={error}
       onAcknowledgeDay={actions.acknowledgeDay}
+      journalEntries={selectJournalEntries(state, state.clock.day)}
+      ledgerEntries={selectLedgerEntries(state, state.clock.day)}
     />
   ),
+  dashboard: ({ state }) => <GameDashboard state={state} npcs={fixtureGameplayContent.registry.npcs} />,
 };

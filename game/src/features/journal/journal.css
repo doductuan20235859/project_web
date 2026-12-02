@@ -1,0 +1,19 @@
+.journal-panel { min-width: 0; }
+.journal-entries { list-style: none; margin: 0; padding: 0; }
+.journal-entries > li { min-width: 0; padding: 16px 0; border-top: 1px solid var(--color-line); }
+.journal-entries > li:first-child { border-top: 0; padding-top: 0; }
+.journal-entries > li:last-child { padding-bottom: 0; }
+.journal-entry__meta { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 8px; color: var(--color-muted); font-size: .72rem; }
+.journal-entry__meta > span:last-child { color: var(--color-green); font-weight: 600; }
+.journal-entry__message { margin-bottom: 0; font-size: .84rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.journal-empty, .ledger-note { margin-bottom: 0; color: var(--color-muted); font-size: .78rem; line-height: 1.7; }
+.ledger-note { margin-bottom: 20px; }
+.ledger-entries > li { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; }
+.ledger-entry__body { min-width: 0; }
+.ledger-entry__amount { flex-shrink: 0; font-size: .86rem; font-weight: 600; }
+.day-review__records { display: grid; gap: 18px; margin-top: 22px; }
+.day-review__records .paper-card { border-radius: 12px; padding: 20px; }
+@media (max-width: 420px) {
+  .ledger-entries > li { flex-wrap: wrap; gap: 8px; }
+  .day-review__records .paper-card { padding: 16px; }
+}

@@ -127,7 +127,7 @@ export function DayWorkbench({ slots = {} }: DayWorkbenchProps) {
         </section>
 
         <section className="workbench-anchor" aria-label="Dashboard dùng làm tham chiếu giao diện">
-          <GameDashboard state={snapshot.state} />
+          {slots.dashboard ? slots.dashboard(context) : <GameDashboard state={snapshot.state} />}
         </section>
 
         <details className="workbench-state-inspector">

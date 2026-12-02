@@ -1,11 +1,21 @@
 import { selectBackgroundLabel, selectGoalLabel, selectJapaneseLevel } from '../../application/selectors';
+import { selectJournalEntries, selectLedgerEntries } from '../../application/journal-selectors';
 import { contentRegistry } from '../../content/registry';
+import type { ContentRegistry } from '../../domain/model/content';
 import type { GameState } from '../../domain/model/game-state';
 import { Avatar } from '../../shared/ui/Avatar';
-import { Money } from '../../shared/ui/Money';
 import { StatBar } from '../../shared/ui/StatBar';
+import { JournalPanel } from '../journal/JournalPanel';
+import { LedgerPanel } from '../journal/LedgerPanel';
+import { FinancePanel } from './FinancePanel';
+import { RelationshipsPanel } from './RelationshipsPanel';
 
-export function GameDashboard({ state }: { state: GameState }) {
+interface GameDashboardProps {
+  state: Readonly<GameState>;
+  npcs?: ContentRegistry['npcs'];
+}
+
+export function GameDashboard({ state, npcs = contentRegistry.npcs }: GameDashboardProps) {
   const goal = contentRegistry.goals.find((item) => item.id === state.character.goalId);
 
   return (
@@ -32,26 +42,7 @@ export function GameDashboard({ state }: { state: GameState }) {
         </section>
 
         <div className="dashboard-main">
-          <section className="paper-card" aria-labelledby="finance-heading">
-            <div className="section-heading">
-              <h2 id="finance-heading">Hành trang tài chính</h2>
-              <span className="small-label">Đơn vị: JPY</span>
-            </div>
-            <div className="finance-grid">
-              <div className="finance-item finance-item--primary">
-                <span>Tiền đang có</span>
-                <strong><Money amount={state.economy.cash} /></strong>
-              </div>
-              <div className="finance-item">
-                <span>Lương chờ nhận</span>
-                <strong><Money amount={state.economy.unpaidWages} /></strong>
-              </div>
-              <div className="finance-item">
-                <span>Khoản chưa thanh toán</span>
-                <strong><Money amount={state.economy.unpaidEssentialCosts} /></strong>
-              </div>
-            </div>
-          </section>
+          <FinancePanel economy={state.economy} />
 
           <section className="paper-card" aria-labelledby="wellbeing-heading">
             <div className="section-heading">
@@ -69,20 +60,9 @@ export function GameDashboard({ state }: { state: GameState }) {
             </div>
           </section>
 
-          <section className="paper-card" aria-labelledby="relationships-heading">
-            <div className="section-heading">
-              <h2 id="relationships-heading">Những người bên bạn</h2>
-            </div>
-            <ul className="relationship-list">
-              {contentRegistry.npcs.map((npc) => (
-                <li key={npc.id}>
-                  <span className="relationship-initial" aria-hidden="true">{npc.name.charAt(0)}</span>
-                  <span className="relationship-name">{npc.name}</span>
-                  <strong>{state.relationships[npc.id]}<span className="muted"> / 100</span></strong>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <RelationshipsPanel relationships={state.relationships} npcs={npcs} />
+          <JournalPanel entries={selectJournalEntries(state)} />
+          <LedgerPanel entries={selectLedgerEntries(state)} />
         </div>
       </div>
     </div>

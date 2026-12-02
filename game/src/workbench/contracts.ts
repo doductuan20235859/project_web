@@ -19,4 +19,5 @@ export interface DayWorkbenchContext {
 export interface DayWorkbenchSlots {
   activityPanel?: (context: DayWorkbenchContext) => ReactNode;
   dayReview?: (context: DayWorkbenchContext) => ReactNode;
+  dashboard?: (context: DayWorkbenchContext) => ReactNode;
 }
