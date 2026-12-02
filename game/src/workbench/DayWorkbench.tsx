@@ -84,7 +84,7 @@ export function DayWorkbench({ slots = {} }: DayWorkbenchProps) {
               <Button onClick={() => settlePending(false)}>Làm lỗi lần lưu đang chờ</Button>
             </div>
           )}
-          {snapshot.error && <p className="inline-error" role="alert">{snapshot.error}</p>}
+          {snapshot.error && <p className="inline-error">{snapshot.error}</p>}
 
           <dl className="workbench-status">
             <div><dt>Trạng thái UI</dt><dd><output data-testid="workbench-status">{snapshot.status}</output></dd></div>

@@ -1,0 +1,30 @@
+.day-panel { min-width: 0; }
+.day-panel .eyebrow { margin-bottom: 10px; }
+.day-panel h3 { margin-bottom: 12px; font-size: 1.35rem; }
+.day-panel__intro { color: var(--color-muted); font-size: .85rem; }
+.activity-options { display: grid; gap: 12px; margin: 22px 0; }
+.activity-option { display: flex; gap: 13px; padding: 18px; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-paper); cursor: pointer; }
+.activity-option:has(input:checked) { border-color: var(--color-green); background: var(--color-green-soft); }
+.activity-option:focus-within { outline: 2px solid var(--color-blue); outline-offset: 3px; }
+.activity-option input { flex-shrink: 0; width: 17px; height: 17px; margin: 3px 0 0; accent-color: var(--color-green); }
+.activity-option__body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.activity-option__heading { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-size: .9rem; }
+.activity-option__cost { flex-shrink: 0; color: var(--color-green); font-size: .78rem; font-weight: 600; }
+.activity-option__description { display: block; margin-top: 7px; color: var(--color-muted); font-size: .8rem; line-height: 1.7; }
+.activity-option__effects { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; font-size: .73rem; line-height: 1.7; }
+.activity-option__effects > span { border: 1px solid var(--color-line); border-radius: 6px; padding: 3px 8px; }
+.activity-option--locked { cursor: not-allowed; background: #f4f2ed; border-style: dashed; }
+.activity-option__reason { display: block; margin-top: 10px; color: var(--color-error); font-size: .78rem; line-height: 1.6; }
+.activity-options:disabled .activity-option { cursor: wait; }
+.day-panel__status { color: var(--color-green); font-size: .85rem; }
+.day-panel__footer { display: flex; align-items: center; justify-content: space-between; gap: 20px; border-top: 1px solid var(--color-line); padding-top: 20px; margin-top: 22px; }
+.day-panel__footer p { margin-bottom: 0; color: var(--color-muted); font-size: .78rem; }
+.day-panel__footer .button { flex-shrink: 0; }
+.day-review__message { padding: 22px; margin: 22px 0; border-left: 3px solid var(--color-green); border-radius: 0 10px 10px 0; background: var(--color-green-soft); font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .activity-option { padding: 14px; gap: 10px; }
+  .activity-option__heading { flex-wrap: wrap; gap: 6px 12px; }
+  .day-panel__footer { flex-direction: column; align-items: stretch; gap: 14px; }
+  .day-panel__footer .button { width: 100%; }
+  .day-review__message { padding: 16px; }
+}
