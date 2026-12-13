@@ -1,6 +1,10 @@
 import Dexie, { type Table } from 'dexie';
 
-export type SaveRecordKey = 'current' | 'backup';
+/**
+ * `quarantine` giữ nguyên bản lưu không mở được khi người chơi thay nó bằng bản khác.
+ * ponytail: chỉ một chỗ, lần hỏng sau đè lần trước; thêm khoá theo thời gian nếu cần giữ nhiều bản.
+ */
+export type SaveRecordKey = 'current' | 'backup' | 'quarantine';
 
 export interface SaveRecord {
   key: SaveRecordKey;

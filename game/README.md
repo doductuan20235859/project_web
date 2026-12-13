@@ -36,9 +36,10 @@ Chiều gọi chính: `features → application → engine → domain`. Lớp `a
 - Khởi tạo snapshot ngày 1 bằng seed; cả ba hoàn cảnh có cùng chỉ số khởi tạo.
 - Form tạo nhân vật, hiển thị trạng thái ban đầu và tự tải lượt đã lưu.
 - Lưu current/backup bằng IndexedDB, kiểm tra revision và validate runtime trước hydrate.
+- Bản production mở lại được khi mất mạng và báo khi có bản mới; xem [README offline](src/infrastructure/offline/README.md).
 - Bộ kiểm tra kiểu, nội dung, test engine và test persistence.
 
-Các con số preset là dữ liệu thử nghiệm của bộ khung, chưa phải cân bằng gameplay được duyệt. Chưa có thực thi hoạt động/ngày, chuỗi sự kiện, tổng kết 30 ngày, giao diện quản lý save hay service worker. Các thư mục dành cho chúng có README mô tả trách nhiệm và bước tiếp theo; không cung cấp nút tương tác giả.
+Các con số preset là dữ liệu thử nghiệm của bộ khung, chưa phải cân bằng gameplay được duyệt. Chưa có thực thi hoạt động/ngày, chuỗi sự kiện, tổng kết 30 ngày hay giao diện quản lý save. Các thư mục dành cho chúng có README mô tả trách nhiệm và bước tiếp theo; không cung cấp nút tương tác giả.
 
 ## Chạy và kiểm tra
 
@@ -53,7 +54,7 @@ npm run lint
 npm run build
 ```
 
-`npm run preview` phục vụ build tại `http://127.0.0.1:4173`. Mã nguồn đang cấu hình host loopback; không tự mở ra mạng LAN.
+`npm run preview` phục vụ build tại `http://127.0.0.1:4173`. Mã nguồn đang cấu hình host loopback; không tự mở ra mạng LAN. Bản này có cache offline: build lại xong, trang vẫn hiện bản cũ cho tới khi bấm **Cập nhật** trên thông báo.
 
 Kiểm tra trình duyệt khi cần:
 

@@ -4,7 +4,7 @@
 
 | Lệnh | Phạm vi được kiểm chứng |
 |---|---|
-| `npm run test:e2e` | Ứng dụng chính sau build. Desktop/mobile Chromium kiểm tra tạo nhân vật và tải lại bản lưu qua IndexedDB thật. |
+| `npm run test:e2e` | Ứng dụng chính sau build. Desktop/mobile Chromium kiểm tra tạo nhân vật và tải lại bản lưu qua IndexedDB thật; `offline.spec.ts` kiểm tra mất mạng và cập nhật bản mới bằng service worker thật. |
 | `npm run test:workbench` | Trang workbench trên dev server. Chromium kiểm tra các phase và thao tác với state, luật và executor mẫu. |
 
 Vitest chạy cả unit/integration của bộ khung và kiểm tra contract fixture trong `tests/contracts/`. Baseline chỉ xác nhận các hành vi trên. Luồng gameplay ngày đầu bằng engine và session thật được kiểm tra riêng ở [issue tích hợp #19](https://github.com/doductuan20235859/project_web/issues/19).

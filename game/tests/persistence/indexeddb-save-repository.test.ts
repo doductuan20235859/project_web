@@ -94,3 +94,75 @@ describe('IndexedDB current/backup và kiểm tra revision', () => {
     expect((await database.snapshots.get('current'))?.value).toEqual(future);
   });
 });
+
+describe('replace: thay cả lượt chơi nhưng vẫn kiểm tra bản đang lưu', () => {
+  const other = () => {
+    const save = makeSave();
+    save.state.meta.runId = 'other-run';
+    save.state.meta.revision = 7;
+    return save;
+  };
+
+  it('thay lượt có runId khác và giữ bản trước ở backup', async () => {
+    const first = makeSave();
+    await repository.commit(first, null);
+    await repository.replace(other(), first.state.meta, 'backup');
+    expect(await repository.load()).toEqual(other());
+    expect(await repository.loadBackup()).toEqual(first);
+  });
+
+  it('ghi được khi chưa có bản lưu', async () => {
+    await repository.replace(other(), null, 'quarantine');
+    expect(await repository.load()).toEqual(other());
+    expect(await database.snapshots.count()).toBe(1);
+  });
+
+  it.each([
+    ['sai runId', { runId: 'wrong', revision: 1 }],
+    ['sai revision', { runId: 'run-test', revision: 0 }],
+    ['tưởng chưa có bản lưu', null],
+    ['tưởng bản lưu hỏng', 'unreadable' as const],
+  ])('chặn khi %s và không đổi dữ liệu', async (_name, expected) => {
+    const first = makeSave();
+    const second = nextSave(first);
+    await repository.commit(first, null);
+    await repository.commit(second, first.state.meta);
+    const before = await database.snapshots.toArray();
+    await expect(repository.replace(other(), expected, 'backup')).rejects.toBeInstanceOf(SaveConflictError);
+    expect(await database.snapshots.toArray()).toEqual(before);
+  });
+
+  it('chặn bản thay không hợp lệ', async () => {
+    const first = makeSave();
+    await repository.commit(first, null);
+    const invalid = other();
+    invalid.state.character.energy = 101;
+    await expect(repository.replace(invalid, first.state.meta, 'backup')).rejects.toBeInstanceOf(SaveValidationError);
+    expect(await repository.load()).toEqual(first);
+    expect(await repository.loadBackup()).toBeNull();
+  });
+
+  it('rollback cả bản vừa giữ lại khi ghi current thất bại', async () => {
+    const first = makeSave();
+    await repository.commit(first, null);
+    database.snapshots.hook('updating', (_changes, key) => {
+      if (key === 'current') throw new Error('Lỗi ghi giả lập');
+    });
+    await expect(repository.replace(other(), first.state.meta, 'backup')).rejects.toThrow('Lỗi ghi giả lập');
+    expect(await repository.load()).toEqual(first);
+    expect(await repository.loadBackup()).toBeNull();
+  });
+
+  it.each([
+    ['hỏng', () => ({ schemaVersion: 1, state: { broken: true } })],
+    ['schema tương lai', () => ({ ...makeSave(), schemaVersion: 2, extra: 'giữ nguyên' })],
+  ])('chuyển current %s nguyên vẹn vào quarantine, không đụng backup', async (_name, make) => {
+    const backup = makeSave();
+    await database.snapshots.bulkPut([{ key: 'current', value: make() }, { key: 'backup', value: backup }]);
+    await expect(repository.replace(other(), null, 'quarantine')).rejects.toBeInstanceOf(SaveConflictError);
+    await repository.replace(other(), 'unreadable', 'quarantine');
+    expect(await repository.load()).toEqual(other());
+    expect(await repository.loadBackup()).toEqual(backup);
+    expect((await database.snapshots.get('quarantine'))?.value).toEqual(make());
+  });
+});
