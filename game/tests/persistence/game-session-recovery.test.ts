@@ -269,3 +269,26 @@ describe('restoreBackup', () => {
     expect(await rawValue('current')).toEqual({ broken: true });
   });
 });
+
+describe('exportSave', () => {
+  it('trả null khi chưa có bản lưu', async () => {
+    const session = await startedSession(null);
+    expect(await session.exportSave()).toBeNull();
+  });
+
+  it('sau khi lưu lỗi vẫn trả bản đã lưu; cả bản đó và ứng viên cứu hộ đều nhập lại được', async () => {
+    const session = await startedSession();
+    vi.spyOn(repository, 'commit').mockRejectedValueOnce(new Error('Không đủ dung lượng'));
+    await session.bindDayActions(store().state!).executeDay('fixture-study');
+
+    const saved = await session.exportSave();
+    const pending = session.getPendingSave();
+    expect(saved?.state).toEqual(makePlanningDay1());
+    expect(pending?.state.clock.phase).toBe('review');
+
+    for (const save of [saved!, pending!]) {
+      expect(await session.importSave(decodeSave(encodeSave(save)))).toEqual({ ok: true });
+      expect(gameplay(store().state)).toEqual(gameplay(save.state));
+    }
+  });
+});

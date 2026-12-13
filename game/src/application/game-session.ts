@@ -237,6 +237,11 @@ export class GameSession {
     return this.options.activityOptions?.(state) ?? [];
   }
 
+  /** Bản đã lưu. Không gộp với getPendingSave: ứng viên cứu hộ có thể cũ hơn bản tab khác vừa lưu. */
+  exportSave(): Promise<SaveEnvelope | null> {
+    return this.repository.load();
+  }
+
   /** Dành cho xuất cứu hộ khi lưu thất bại; chưa nối vào UI của bộ khung. */
   getPendingSave(): SaveEnvelope | null {
     return this.pendingSave === null ? null : structuredClone(this.pendingSave);
