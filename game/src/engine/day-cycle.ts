@@ -1,14 +1,11 @@
 import type { ActivityDefinition, DayEffects, DayRules } from '../domain/model/day-rules';
-import type { GameState, LedgerEntry } from '../domain/model/game-state';
+import type { GameState } from '../domain/model/game-state';
 import { MVP_DAY_COUNT } from './calendar';
+import { charge, record, settleEconomy } from './systems/economy';
+import { checkExhaustion } from './systems/wellbeing';
 
 function bounded(value: number) {
   return Math.max(0, Math.min(100, value));
-}
-
-function record(state: GameState, kind: LedgerEntry['kind'], amount: number, reason: string, source: string) {
-  const { day } = state.clock;
-  if (amount) state.economy.ledger.push({ id: day + ':' + source, day, kind, amount, reason });
 }
 
 function apply(state: GameState, effects: DayEffects, source: string, reason: string) {
@@ -34,8 +31,7 @@ export function planDay(input: Readonly<GameState>, rules: DayRules, activity: A
   }
   if (economy.cash < activity.cashCost) return 'Không đủ tiền mặt cho hoạt động.';
 
-  economy.cash -= activity.cashCost;
-  record(state, 'expense', activity.cashCost, activity.name, 'activity');
+  charge(state, activity.cashCost, activity.name, 'activity');
   apply(state, activity.effects, 'bonus', activity.name);
   if (activity.isOvertime) state.work.overtimeDays.push(clock.day);
   state.turn.activityId = activity.id;
@@ -45,16 +41,14 @@ export function planDay(input: Readonly<GameState>, rules: DayRules, activity: A
 export function settleDay(state: GameState, rules: DayRules, activity: ActivityDefinition) {
   const { clock, economy } = state;
   const { day } = clock;
-  const { essentialCost, sleep } = rules.endOfDay;
-  const paid = Math.min(economy.cash, essentialCost);
-  economy.cash -= paid;
-  economy.unpaidEssentialCosts += essentialCost - paid;
-  record(state, 'expense', essentialCost, 'Sinh hoạt', 'essential');
-  apply(state, sleep, 'sleep', 'Nghỉ đêm');
-  const message = `Ngày ${day} · ${activity.name}. Tiền mặt ${economy.cash} JPY, lương chờ nhận ${economy.unpaidWages} JPY.`;
+  checkExhaustion(state, rules.endOfDay.exhaustion);
+  const paycheck = settleEconomy(state, rules);
+  apply(state, rules.endOfDay.sleep, 'sleep', 'Nghỉ đêm');
+  const message = `Ngày ${day} · ${activity.name}. Tiền mặt ${economy.cash} JPY, lương chờ nhận ${economy.unpaidWages} JPY, còn thiếu ${economy.unpaidEssentialCosts} JPY.`;
   state.turn.summary = { day, message };
   state.journal.push({ id: 'day:' + day, day, kind: 'system', message });
   clock.phase = 'review';
+  return paycheck;
 }
 
 export function acknowledgeDay(input: Readonly<GameState>) {

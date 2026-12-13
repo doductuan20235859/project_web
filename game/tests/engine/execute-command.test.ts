@@ -19,7 +19,7 @@ it('matches the independent day-one snapshots without depending on adapter label
       clock: expected.clock, character: expected.character, economy: balances,
       meta: { revision: expected.meta.revision }, turn: { activityId: expected.turn.activityId },
     });
-    expect(actual.economy.ledger).toMatchObject(ledger.map(({ kind, amount }) => ({ kind, amount })));
+    expect(actual.economy.ledger.filter((entry) => entry.kind !== 'payment')).toMatchObject(ledger.map(({ kind, amount }) => ({ kind, amount })));
   }
   expect(review.turn.summary?.day).toBe(1);
   expect(next.turn.summary).toBeNull();

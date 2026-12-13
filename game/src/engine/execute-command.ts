@@ -1,7 +1,7 @@
 import type { ActivityOption } from '../domain/model/day-view';
 import type { GameRuleError } from '../domain/errors';
 import { assertGameState } from '../domain/invariants';
-import type { EngineResult, GameCommand } from '../domain/model/command';
+import type { EngineResult, GameCommand, GameNotice } from '../domain/model/command';
 import type { DayEffects, GameplayContent } from '../domain/model/day-rules';
 import type { GameState } from '../domain/model/game-state';
 import { acknowledgeDay, planDay, settleDay } from './day-cycle';
@@ -45,6 +45,7 @@ export function createCommandExecutor(content: GameplayContent) {
     if (!command.commandId.trim() || command.expectedRevision !== state.meta.revision || command.commandId === state.meta.lastCommandId) {
       return failure('STALE_COMMAND', 'Lệnh đã cũ hoặc đã xử lý.');
     }
+    const notices: GameNotice[] = [];
     let nextState: GameState;
     if (command.type === 'EXECUTE_DAY') {
       const error = planningError(state, content);
@@ -54,7 +55,8 @@ export function createCommandExecutor(content: GameplayContent) {
       const candidate = planDay(state, rules, activity);
       if (typeof candidate === 'string') return failure('INSUFFICIENT_RESOURCES', candidate);
       nextState = candidate;
-      settleDay(nextState, rules, activity);
+      const paycheck = settleDay(nextState, rules, activity);
+      if (paycheck) notices.push({ kind: 'info', message: `Đã nhận lương ${paycheck} JPY.` });
     } else if (command.type === 'ACK_DAY' && state.clock.phase === 'review') {
       nextState = acknowledgeDay(state);
     } else {
@@ -63,6 +65,6 @@ export function createCommandExecutor(content: GameplayContent) {
     nextState.meta.revision++;
     nextState.meta.lastCommandId = command.commandId;
     assertGameState(nextState);
-    return { ok: true, nextState, notices: [] };
+    return { ok: true, nextState, notices };
   };
 }
