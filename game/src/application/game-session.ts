@@ -7,6 +7,7 @@ import { createGame } from '../engine/create-game';
 import { useGameStore } from './game-store';
 import type { ActivityOptionsProvider, CommandExecutor } from './ports/command-executor';
 import type { DayActionResult, DayActions } from './ports/day-actions';
+import type { ReplaceExpectation, SaveReplacer } from './ports/save-replacer';
 import type { SaveEnvelope, SaveRepository } from './ports/save-repository';
 
 interface SessionOptions {
@@ -17,12 +18,18 @@ interface SessionOptions {
   /** Bootstrap gắn engine thật ở issue tích hợp; không gắn fixtureExecutor vào production. */
   executor?: CommandExecutor;
   activityOptions?: ActivityOptionsProvider;
+  /** Phải trỏ cùng kho lưu với repository. */
+  replacer?: SaveReplacer;
 }
 
 function createSeed(): number {
   const values = new Uint32Array(1);
   globalThis.crypto.getRandomValues(values);
   return values[0] ?? 0;
+}
+
+function createRunId(): string {
+  return globalThis.crypto.randomUUID();
 }
 
 function errorMessage(error: unknown): string {
@@ -32,6 +39,8 @@ function errorMessage(error: unknown): string {
 export class GameSession {
   private initialization: Promise<void> | undefined;
   private initializedSuccessfully = false;
+  /** Bản đang nằm trong kho khi store chưa có lượt chơi; `undefined` là chưa load xong. */
+  private unopened: ReplaceExpectation | undefined;
   private starting = false;
   private pendingSave: SaveEnvelope | null = null;
   /** Mỗi thao tác ghi chờ thao tác trước commit/thất bại xong, nên mỗi revision chỉ có một candidate. */
@@ -52,10 +61,12 @@ export class GameSession {
     useGameStore.setState({ status: 'loading', error: null, hasLoaded: false });
     try {
       const save = await this.repository.load();
+      this.unopened = save && { runId: save.state.meta.runId, revision: save.state.meta.revision };
       if (save !== null) this.assertCompatible(save);
       this.initializedSuccessfully = true;
       useGameStore.setState({ state: save?.state ?? null, status: 'ready', error: null, hasLoaded: true });
     } catch (error: unknown) {
+      this.unopened ??= 'unreadable';
       useGameStore.setState({ state: null, status: 'error', error: errorMessage(error), hasLoaded: false });
     }
   }
@@ -97,7 +108,7 @@ export class GameSession {
       const state = createGame(
         config,
         (this.options.createSeed ?? createSeed)(),
-        (this.options.createRunId ?? (() => globalThis.crypto.randomUUID()))(),
+        (this.options.createRunId ?? createRunId)(),
         this.content,
       );
       const save = this.envelope(state);
@@ -151,6 +162,53 @@ export class GameSession {
   private fail(message: string): DayActionResult {
     useGameStore.setState({ status: 'error', error: message });
     return { ok: false, message };
+  }
+
+  /**
+   * Thay lượt đang lưu bằng bản người chơi đã xem trước và xác nhận. Nơi gọi đọc file bằng
+   * `decodeSave`; kho lưu vẫn kiểm tra lại toàn bộ trước khi ghi.
+   */
+  importSave(save: SaveEnvelope): Promise<DayActionResult> {
+    return this.replaceRun(() => save);
+  }
+
+  /** Luôn resolve, không reject. Lỗi không đổi store, để lỗi load hoặc lỗi command trước đó còn nguyên. */
+  private replaceRun(readSource: () => SaveEnvelope | Promise<SaveEnvelope>): Promise<DayActionResult> {
+    const { replacer } = this.options;
+    if (replacer === undefined) return Promise.resolve({ ok: false, message: 'Bản này chưa hỗ trợ thay bản lưu.' });
+    // Chụp ngay lúc gọi: bấm hai lần thì lần sau bị CAS chặn, không đẩy lượt gốc ra khỏi backup.
+    const { state } = useGameStore.getState();
+    const expected = state === null ? this.unopened : { runId: state.meta.runId, revision: state.meta.revision };
+    if (expected === undefined) {
+      return Promise.resolve({ ok: false, message: 'Bản lưu đang được mở. Hãy thử lại sau giây lát.' });
+    }
+    const preserveAs = state === null ? 'quarantine' : 'backup';
+
+    const run = this.queue.then(async (): Promise<DayActionResult> => {
+      const { status, error, hasLoaded } = useGameStore.getState();
+      // Chưa load được mà báo 'saving' thì App sẽ hiện màn hình tạo nhân vật.
+      useGameStore.setState({ status: hasLoaded ? 'saving' : 'loading', error: null });
+      try {
+        const source = await readSource();
+        this.assertCompatible(source);
+        const next = structuredClone(source.state);
+        // runId mới để tab còn giữ lượt cũ luôn bị CAS chặn; revision lớn hơn để lệnh bấm từ
+        // màn hình cũ bị từ chối, vì command không mang runId.
+        next.meta.runId = (this.options.createRunId ?? createRunId)();
+        const savedRevision = expected === null || expected === 'unreadable' ? 0 : expected.revision;
+        next.meta.revision = Math.max(savedRevision, next.meta.revision) + 1;
+        await replacer.replace(this.envelope(next), expected, preserveAs);
+        this.pendingSave = null;
+        this.initializedSuccessfully = true;
+        useGameStore.setState({ state: next, status: 'ready', error: null, hasLoaded: true });
+        return { ok: true };
+      } catch (caught: unknown) {
+        useGameStore.setState({ status, error });
+        return { ok: false, message: errorMessage(caught) };
+      }
+    });
+    this.queue = run;
+    return run;
   }
 
   /** Gắn DayActions với snapshot đang hiển thị: bấm hai lần tạo hai command cùng revision, lần sau bị từ chối. */
