@@ -172,6 +172,16 @@ export class GameSession {
     return this.replaceRun(() => save);
   }
 
+  /** Phục hồi bản trước đó; cũng là lối thoát khi bản đang lưu không mở được. */
+  restoreBackup(): Promise<DayActionResult> {
+    // Đọc ngoài transaction vẫn an toàn: backup chỉ đổi cùng lúc với current, mà current có CAS.
+    return this.replaceRun(async () => {
+      const backup = await this.repository.loadBackup();
+      if (backup === null) throw new Error('Chưa có bản sao lưu để phục hồi.');
+      return backup;
+    });
+  }
+
   /** Luôn resolve, không reject. Lỗi không đổi store, để lỗi load hoặc lỗi command trước đó còn nguyên. */
   private replaceRun(readSource: () => SaveEnvelope | Promise<SaveEnvelope>): Promise<DayActionResult> {
     const { replacer } = this.options;

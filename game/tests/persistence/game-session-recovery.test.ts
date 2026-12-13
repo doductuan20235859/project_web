@@ -210,3 +210,62 @@ describe('importSave', () => {
     },
   );
 });
+
+describe('restoreBackup', () => {
+  it('quay về bản trước, và phục hồi lần nữa thì lấy lại bản vừa bị thay', async () => {
+    const session = await startedSession();
+    await session.bindDayActions(store().state!).executeDay('fixture-study');
+    const played = store().state;
+
+    expect(await session.restoreBackup()).toEqual({ ok: true });
+    expect(gameplay(store().state)).toEqual(gameplay(makePlanningDay1()));
+    expect((await repository.load())?.state).toEqual(store().state);
+
+    expect(await session.restoreBackup()).toEqual({ ok: true });
+    expect(gameplay(store().state)).toEqual(gameplay(played));
+  });
+
+  it('không có backup hoặc backup hỏng thì báo lỗi và không đổi dữ liệu', async () => {
+    const session = await startedSession();
+    expect(await session.restoreBackup()).toEqual({ ok: false, message: 'Chưa có bản sao lưu để phục hồi.' });
+
+    await database.snapshots.put({ key: 'backup', value: { broken: true } });
+    const before = await database.snapshots.toArray();
+    expect(await session.restoreBackup()).toMatchObject({ ok: false });
+    expect(await database.snapshots.toArray()).toEqual(before);
+    expect(store()).toEqual({ state: makePlanningDay1(), status: 'ready', error: null, hasLoaded: true });
+  });
+
+  it.each([
+    ['hỏng', { schemaVersion: 1, state: { broken: true } }],
+    ['thuộc schema tương lai', { ...envelope(makePlanningDay1()), schemaVersion: 2 }],
+  ])('current %s: phục hồi xong chơi tiếp được, bản cũ nằm nguyên trong quarantine', async (_name, broken) => {
+    await database.snapshots.bulkPut([
+      { key: 'current', value: broken },
+      { key: 'backup', value: envelope(makeReviewDay1()) },
+    ]);
+    const session = await startedSession(null);
+    expect(store()).toMatchObject({ status: 'error', hasLoaded: false });
+    const statuses: string[] = [];
+    const unsubscribe = useGameStore.subscribe(({ status, hasLoaded }) => statuses.push(`${status}:${hasLoaded}`));
+
+    expect(await session.restoreBackup()).toEqual({ ok: true });
+    unsubscribe();
+
+    // Không có 'saving:false', vì App sẽ hiện nhầm màn hình tạo nhân vật.
+    expect(statuses).toEqual(['loading:false', 'ready:true']);
+    expect(await rawValue('quarantine')).toEqual(broken);
+    expect(await rawValue('backup')).toEqual(envelope(makeReviewDay1()));
+    expect(await session.bindDayActions(store().state!).acknowledgeDay()).toEqual({ ok: true });
+    expect((await repository.load())?.state.clock).toEqual({ day: 2, phase: 'planning' });
+  });
+
+  it('phục hồi thất bại giữ nguyên lỗi load đang hiện', async () => {
+    await database.snapshots.put({ key: 'current', value: { broken: true } });
+    const session = await startedSession(null);
+    const before = store();
+    expect(await session.restoreBackup()).toEqual({ ok: false, message: 'Chưa có bản sao lưu để phục hồi.' });
+    expect(store()).toEqual(before);
+    expect(await rawValue('current')).toEqual({ broken: true });
+  });
+});
