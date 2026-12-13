@@ -34,7 +34,7 @@ export class GameSession {
   private initializedSuccessfully = false;
   private starting = false;
   private pendingSave: SaveEnvelope | null = null;
-  /** Mỗi command chờ command trước commit/thất bại xong, nên mỗi revision chỉ có một candidate. */
+  /** Mỗi thao tác ghi chờ thao tác trước commit/thất bại xong, nên mỗi revision chỉ có một candidate. */
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -52,16 +52,18 @@ export class GameSession {
     useGameStore.setState({ status: 'loading', error: null, hasLoaded: false });
     try {
       const save = await this.repository.load();
-      if (save !== null && (
-        save.state.meta.contentVersion !== this.content.version ||
-        save.state.meta.rulesVersion !== this.content.rulesVersion
-      )) {
-        throw new Error('Bản lưu dùng phiên bản nội dung hoặc luật chưa tương thích. Dữ liệu hiện tại được giữ nguyên.');
-      }
+      if (save !== null) this.assertCompatible(save);
       this.initializedSuccessfully = true;
       useGameStore.setState({ state: save?.state ?? null, status: 'ready', error: null, hasLoaded: true });
     } catch (error: unknown) {
       useGameStore.setState({ state: null, status: 'error', error: errorMessage(error), hasLoaded: false });
+    }
+  }
+
+  private assertCompatible(save: SaveEnvelope): void {
+    const { contentVersion, rulesVersion } = save.state.meta;
+    if (contentVersion !== this.content.version || rulesVersion !== this.content.rulesVersion) {
+      throw new Error('Bản lưu dùng phiên bản nội dung hoặc luật chưa tương thích. Dữ liệu hiện tại được giữ nguyên.');
     }
   }
 
@@ -74,14 +76,22 @@ export class GameSession {
     };
   }
 
-  async startNewGame(config: CharacterConfig): Promise<void> {
+  /** Bấm lần nữa khi đang tạo thì bỏ qua. */
+  startNewGame(config: CharacterConfig): Promise<void> {
+    if (this.starting) return Promise.resolve();
+    this.starting = true;
+    const run = this.queue.then(() => this.createRun(config)).finally(() => { this.starting = false; });
+    this.queue = run;
+    return run;
+  }
+
+  private async createRun(config: CharacterConfig): Promise<void> {
     await this.initialize();
-    if (!this.initializedSuccessfully || this.starting) return;
+    if (!this.initializedSuccessfully) return;
     if (useGameStore.getState().state !== null) {
       useGameStore.setState({ status: 'error', error: 'Đã có lượt chơi. Bộ khung hiện giữ nguyên nhân vật đang lưu.' });
       return;
     }
-    this.starting = true;
     useGameStore.setState({ status: 'saving', error: null });
     try {
       const state = createGame(
@@ -97,8 +107,6 @@ export class GameSession {
       useGameStore.setState({ state, status: 'ready', error: null });
     } catch (error: unknown) {
       useGameStore.setState({ status: 'error', error: errorMessage(error) });
-    } finally {
-      this.starting = false;
     }
   }
 
