@@ -242,6 +242,19 @@ export class GameSession {
     return this.repository.load();
   }
 
+  /**
+   * Chờ mọi thao tác ghi xong, kể cả thao tác xếp thêm trong lúc chờ. `false` nếu còn tiến trình
+   * chỉ nằm trong bộ nhớ vì ghi lỗi; tải lại trang lúc đó sẽ làm mất nó.
+   */
+  async waitUntilSaved(): Promise<boolean> {
+    let last: Promise<unknown>;
+    do {
+      last = this.queue;
+      await last;
+    } while (last !== this.queue);
+    return this.pendingSave === null;
+  }
+
   /** Dành cho xuất cứu hộ khi lưu thất bại; chưa nối vào UI của bộ khung. */
   getPendingSave(): SaveEnvelope | null {
     return this.pendingSave === null ? null : structuredClone(this.pendingSave);

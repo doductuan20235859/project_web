@@ -189,6 +189,46 @@ describe('GameSession dispatch với executor được inject', () => {
   });
 });
 
+describe('waitUntilSaved', () => {
+  it('trả true ngay khi không có thao tác nào', async () => {
+    const { session } = await startedSession(makePlanningDay1());
+    expect(await session.waitUntilSaved()).toBe(true);
+  });
+
+  it('chờ commit đang chạy và cả lệnh xếp thêm trong lúc chờ', async () => {
+    const { session, repository } = await startedSession(makePlanningDay1());
+    const { releases } = holdCommits(repository);
+    const settled = vi.fn();
+
+    const first = session.dispatch({ commandId: 'a', expectedRevision: 0, type: 'EXECUTE_DAY', activityId: 'fixture-study' });
+    const waiting = session.waitUntilSaved().then((saved) => { settled(); return saved; });
+    await vi.waitFor(() => expect(releases).toHaveLength(1));
+    const second = session.dispatch({ commandId: 'b', expectedRevision: 1, type: 'ACK_DAY' });
+
+    releases[0]!();
+    expect(await first).toEqual({ ok: true });
+    await vi.waitFor(() => expect(releases).toHaveLength(2));
+    expect(settled).not.toHaveBeenCalled();
+
+    releases[1]!();
+    expect(await second).toEqual({ ok: true });
+    expect(await waiting).toBe(true);
+    expect((await repository.load())?.state.meta.revision).toBe(2);
+  });
+
+  it('trả false khi ghi lỗi, true sau khi thử lại thành công', async () => {
+    const { session, repository } = await startedSession(makePlanningDay1());
+    vi.spyOn(repository, 'commit').mockRejectedValueOnce(new Error('Không đủ dung lượng'));
+    const actions = session.bindDayActions(useGameStore.getState().state!);
+
+    void actions.executeDay('fixture-study');
+    expect(await session.waitUntilSaved()).toBe(false);
+
+    void actions.executeDay('fixture-study');
+    expect(await session.waitUntilSaved()).toBe(true);
+  });
+});
+
 describe('Reload từ IndexedDB giữ state và RNG', () => {
   it.each([
     ['review ngày 1', makeReviewDay1],
