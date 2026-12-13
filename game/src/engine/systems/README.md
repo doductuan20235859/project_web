@@ -1,15 +1,16 @@
-# Hệ thống gameplay sẽ triển khai sau bộ khung
+# Vòng ngày
 
-Thư mục này dành cho các luật thuần TypeScript trong giai đoạn kế tiếp:
+Từ `execute-command.ts`, truyền cùng một `GameplayContent` vào
+`createCommandExecutor` và `createActivityOptionsProvider`. Dữ liệu do bên tích hợp
+cung cấp. Engine không import fixture, giao diện hoặc persistence.
 
-- `activities.ts`: điều kiện, chi phí và tác động của hoạt động.
-- `economy.ts`: lương tích lũy, kỳ trả lương, nghĩa vụ và ledger.
-- `wellbeing.ts`: thể lực, sức khỏe, stress, rủi ro trước giấc ngủ.
-- `relationships.ts`: quan hệ riêng cho từng NPC.
-- `story.ts`, `scheduler.ts`: lựa chọn, event instance và hậu quả trễ.
-- `goals.ts`: đánh giá chương theo mục tiêu.
+- `day-cycle.ts` xét ca cơ bản rồi hoạt động trên bản sao. Preview dừng ở đây.
+- `wellbeing.ts` xét rủi ro trước ngủ. Chỉ ngày dưới ngưỡng mới lấy một số từ PRNG.
+- `economy.ts` chuyển lương đến hạn, trả phí hôm nay rồi trả nợ cũ.
+- Sau khi ngủ, ghi tổng kết và chuyển sang review. ACK chỉ chuyển phase/ngày.
 
-Bộ khung hiện chỉ khởi tạo nhân vật và state hợp lệ. Chưa có vòng ngày,
-thực thi command, event engine, công thức lương hoặc chấm điểm tổng kết.
-Khi bổ sung, các hệ thống phải trả state mới và không gọi UI, storage,
-đồng hồ thiết bị hoặc `Math.random()`.
+Ledger ghi số tiền dương. `wage-accrual` tăng lương chờ nhận, `payroll` chuyển
+lương sang tiền mặt. `expense` ghi số phải trả, `payment` ghi số thực trả.
+Chi tùy chọn tạo cả hai bút toán bằng nhau. Chỉ trừ tiền mặt theo `payment`.
+Chênh lệch tổng chi phí và tổng thanh toán là phần nghĩa vụ còn thiếu
+khi bắt đầu từ số dư nợ bằng 0.
