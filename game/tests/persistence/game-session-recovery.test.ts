@@ -165,16 +165,19 @@ describe('importSave', () => {
     expect(store()).toMatchObject({ status: 'ready', error: null });
   });
 
-  it('lệnh bấm từ màn hình trước khi nhập bị từ chối', async () => {
+  // Màn hình cũ ở revision 1. File ở revision 0 hoặc 1 là hai trường hợp dễ trùng số nhất.
+  it.each([0, 1])('lệnh bấm từ màn hình trước khi nhập bị từ chối (file ở revision %i)', async (revision) => {
     const executor = vi.fn(fixtureExecutor);
-    // Màn hình cũ ở revision 1, đúng bằng revision trong file.
     const session = await startedSession(makeReviewDay1(), executor);
     const oldActions = session.bindDayActions(store().state!);
-    await session.importSave(fileSave());
+    const save = fileSave();
+    save.state.meta.revision = revision;
+    expect(await session.importSave(save)).toEqual({ ok: true });
+    const imported = await repository.load();
 
     expect(await oldActions.acknowledgeDay()).toMatchObject({ ok: false });
     expect(executor).not.toHaveBeenCalled();
-    expect((await repository.load())?.state.clock.phase).toBe('review');
+    expect(await repository.load()).toEqual(imported);
   });
 
   it('tab còn giữ lượt cũ không ghi đè được bản vừa nhập', async () => {
